@@ -91,10 +91,22 @@ def _is_drama3_gguf(path: str) -> bool:
     return False
 
 
-def _models_roots(*subdirs: str) -> list[str]:
+def _models_roots(*subdirs: str, extra_opt: str | None = None, roles: tuple[str, ...] = ()) -> list[str]:
+    try:
+        from modules import model_dirs
+        if hasattr(model_dirs, "extension_model_dirs"):
+            return model_dirs.extension_model_dirs(*subdirs, extra_opt=extra_opt, roles=roles)
+    except Exception:
+        pass
     base = getattr(shared, "models_path", None) or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models")
     roots = [os.path.join(base, sub) for sub in subdirs]
-    return [r for r in roots if os.path.isdir(r)]
+    if extra_opt:
+        raw = getattr(getattr(shared, "opts", None), extra_opt, "") or ""
+        for line in str(raw).splitlines():
+            s = line.strip().strip('"').strip("'")
+            if s and not s.startswith("#"):
+                roots.append(os.path.normpath(os.path.expanduser(os.path.expandvars(s))))
+    return [r for r in dict.fromkeys(roots) if os.path.isdir(r)]
 
 
 def voices_dir() -> str:
@@ -114,8 +126,13 @@ def output_audio_dir() -> str:
 def _scan_files(roots: list[str], extensions: tuple[str, ...]) -> list[tuple[str, str]]:
     found: list[tuple[str, str]] = []
     seen_real: set[str] = set()
+    used_labels: set[str] = set()
     for root in roots:
-        for dirpath, _, filenames in os.walk(root, followlinks=True):
+        norm_root = os.path.normpath(root)
+        root_tag = os.path.basename(norm_root)
+        parent_tag = os.path.basename(os.path.dirname(norm_root))
+        for dirpath, dirnames, filenames in os.walk(root, followlinks=True):
+            dirnames[:] = sorted(d for d in dirnames if d not in (".cache", ".git"))
             for fname in sorted(filenames):
                 if _SHARD_RE.search(fname):
                     continue
@@ -127,8 +144,10 @@ def _scan_files(roots: list[str], extensions: tuple[str, ...]) -> list[tuple[str
                     continue
                 seen_real.add(real)
                 rel = os.path.relpath(full, root)
-                root_tag = os.path.basename(root)
-                label = rel if root_tag in ("drama3", "asr") else f"{root_tag}/{rel}"
+                label = rel if root_tag.lower() in ("drama3", "asr") else f"{root_tag}/{rel}"
+                if label in used_labels and parent_tag:
+                    label = f"{parent_tag}/{label}"
+                used_labels.add(label)
                 found.append((label, full))
     found.sort(key=lambda x: x[0])
     return found
@@ -136,7 +155,8 @@ def _scan_files(roots: list[str], extensions: tuple[str, ...]) -> list[tuple[str
 
 def discover_assets() -> dict:
     """Discover Drama 3 checkpoints/GGUFs, Codec files, Qwen3-ASR files, saved voices, and CUDA GPUs."""
-    drama3_files = _scan_files(_models_roots("drama3", "diffusion_models", "unet"), (".safetensors", ".gguf"))
+    drama3_roots = _models_roots("drama3", "diffusion_models", "unet", extra_opt="drama3_extra_model_dirs", roles=("diffusion_model",))
+    drama3_files = _scan_files(drama3_roots, (".safetensors", ".gguf"))
     models: dict[str, str] = {}
     codecs: dict[str, str] = {}
 
@@ -153,13 +173,15 @@ def discover_assets() -> dict:
             elif "drama3_config" in meta or fmt in ("fp8", "int8_convrot", "w6a8", "w4a8"):
                 models[label] = full
 
-    for label, full in _scan_files(_models_roots("vae"), (".safetensors",)):
+    codec_roots = _models_roots("vae", "drama3", extra_opt="drama3_extra_model_dirs", roles=("vae",))
+    for label, full in _scan_files(codec_roots, (".safetensors",)):
         meta = _safetensors_metadata(full)
         if meta.get("drama3_format") == "codec" or "drama3_codec" in os.path.basename(full).lower():
             codecs.setdefault(label, full)
 
     asr_models: dict[str, str] = {}
-    for label, full in _scan_files(_models_roots("asr"), (".safetensors",)):
+    asr_roots = _models_roots("asr", "audio_encoders", extra_opt="drama3_extra_asr_dirs", roles=("audio_encoder",))
+    for label, full in _scan_files(asr_roots, (".safetensors",)):
         meta = _safetensors_metadata(full)
         if "qwen3_asr_config" in meta or "asr" in label.lower():
             asr_models[label] = full

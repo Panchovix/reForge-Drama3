@@ -13,7 +13,7 @@ EXT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if EXT_ROOT not in sys.path:
     sys.path.insert(0, EXT_ROOT)
 
-from modules import call_queue, script_callbacks  # noqa: E402
+from modules import call_queue, script_callbacks, shared  # noqa: E402
 from drama3 import reforge_loader as d3  # noqa: E402
 
 
@@ -372,6 +372,33 @@ def build_drama3_ui():
     return ui_block
 
 
+def on_ui_settings():
+    hide_ui = bool(getattr(getattr(shared, "cmd_opts", None), "hide_ui_dir_config", False))
+    hide_dirs = {"visible": not hide_ui}
+    shared.opts.add_option(
+        "drama3_extra_model_dirs",
+        shared.OptionInfo(
+            "",
+            "Additional Drama 3 directories",
+            component_args={"lines": 2, "placeholder": "One directory path per line", **hide_dirs},
+            section=("model-paths", "Extra model directories"),
+            category_id="sd",
+            restrict_api=hide_ui,
+        ).info("one folder per line, scanned in addition to models/drama3 and extra diffusion/VAE roots"),
+    )
+    shared.opts.add_option(
+        "drama3_extra_asr_dirs",
+        shared.OptionInfo(
+            "",
+            "Additional Qwen3-ASR directories",
+            component_args={"lines": 2, "placeholder": "One directory path per line", **hide_dirs},
+            section=("model-paths", "Extra model directories"),
+            category_id="sd",
+            restrict_api=hide_ui,
+        ).info("one folder per line, scanned in addition to models/asr and extra audio encoder roots"),
+    )
+
+
 def on_ui_tabs():
     return [(build_drama3_ui(), "Fishaudio/Drama3", "drama3")]
 
@@ -465,5 +492,6 @@ def register_drama3_api(_demo, app):
         return {"status": msg, "loaded": d3.loaded_state_summary()}
 
 
+script_callbacks.on_ui_settings(on_ui_settings)
 script_callbacks.on_ui_tabs(on_ui_tabs)
 script_callbacks.on_app_started(register_drama3_api)

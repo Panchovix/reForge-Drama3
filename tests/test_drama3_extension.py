@@ -214,7 +214,7 @@ def test_reforge_tab_and_api_registration():
         return
     import subprocess
     code = f"""
-import sys, tempfile
+import os, sys, tempfile, torch
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 ext_root = {EXT_ROOT!r}
@@ -225,13 +225,47 @@ with tempfile.TemporaryDirectory() as tmpdata:
     sys.argv = ["webui", "--always-cpu", "--skip-torch-cuda-test", "--data-dir", tmpdata]
     from modules_forge import bootstrap
     bootstrap.initialize()
-    from modules import shared_init
+    from modules import shared, shared_init
     shared_init.initialize()
     import scripts.drama3_tab as drama3_tab
+    import json as _json
+    from safetensors.torch import save_file as _st_save
+
     tabs = drama3_tab.on_ui_tabs()
     assert len(tabs) == 1
     ui_block, title, tab_id = tabs[0]
     assert title == "Fishaudio/Drama3" and tab_id == "drama3"
+    drama3_tab.on_ui_settings()
+    assert "drama3_extra_model_dirs" in shared.opts.data_labels
+    assert "drama3_extra_asr_dirs" in shared.opts.data_labels
+    assert shared.opts.data_labels["drama3_extra_model_dirs"].section == ("model-paths", "Extra model directories")
+
+    # Verify sibling root discovery + custom extra_opt + .cache pruning
+    sib_root = os.path.join(tmpdata, "sib_root")
+    diff_dir = os.path.join(sib_root, "diffusion_models")
+    drama_dir = os.path.join(sib_root, "drama3")
+    asr_dir = os.path.join(sib_root, "asr")
+    cache_dir = os.path.join(asr_dir, ".cache")
+    custom_models = os.path.join(tmpdata, "custom_drama")
+    for d in (diff_dir, drama_dir, asr_dir, cache_dir, custom_models):
+        os.makedirs(d, exist_ok=True)
+    _st_save(dict(w=torch.zeros(1)), os.path.join(drama_dir, "sib_drama.safetensors"), metadata=dict(drama3_format="fp8"))
+    _st_save(dict(w=torch.zeros(1)), os.path.join(custom_models, "custom_drama.safetensors"), metadata=dict(drama3_format="int8_convrot"))
+    _st_save(dict(w=torch.zeros(1)), os.path.join(custom_models, "custom_codec.safetensors"), metadata=dict(drama3_format="codec"))
+    _st_save(dict(w=torch.zeros(1)), os.path.join(asr_dir, "sib_asr.safetensors"), metadata=dict(qwen3_asr_config=_json.dumps(dict(ok=True))))
+    _st_save(dict(w=torch.zeros(1)), os.path.join(cache_dir, "ignored_asr.safetensors"), metadata=dict(qwen3_asr_config=_json.dumps(dict(ok=True))))
+
+    shared.opts.data["extra_diffusion_models_dirs"] = diff_dir
+    discovered_sib = drama3_tab.d3.discover_assets()
+    assert "sib_drama.safetensors" in discovered_sib["models"], discovered_sib
+    assert "sib_asr.safetensors" in discovered_sib["asr_models"], discovered_sib
+    assert all("ignored_asr" not in k for k in discovered_sib["asr_models"]), discovered_sib
+
+    shared.opts.data["drama3_extra_model_dirs"] = custom_models
+    discovered_custom = drama3_tab.d3.discover_assets()
+    assert any(k.endswith("custom_drama.safetensors") for k in discovered_custom["models"]), discovered_custom
+    assert any(k.endswith("custom_codec.safetensors") for k in discovered_custom["codecs"]), discovered_custom
+
     app = FastAPI()
     drama3_tab.register_drama3_api(ui_block, app)
     client = TestClient(app)
