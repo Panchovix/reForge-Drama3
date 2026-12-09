@@ -1,5 +1,8 @@
-"""Fish Audio Drama 3 (fishaudio/drama-3, multi-speaker text to speech) as native ComfyUI nodes."""
-from .nodes import comfy_entrypoint
+"""Fish Audio Drama 3 standalone extension for reForge (port of ComfyUI-Drama3)."""
+try:
+    from .nodes import comfy_entrypoint
+except ImportError:
+    comfy_entrypoint = None
 
 WEB_DIRECTORY = "./web"
 

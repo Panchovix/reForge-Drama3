@@ -63,6 +63,7 @@ def load_qwen3_asr(path):
     comfy.model_management.archive_model_dtypes(model)
     patcher = comfy.model_patcher.CoreModelPatcher(model, load_device=load_device, offload_device=offload_device)
     model.load_state_dict(state, strict=True, assign=patcher.is_dynamic())
+    model.requires_grad_(False)
     return Qwen3ASR(model, patcher, compute_dtype)
 
 

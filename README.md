@@ -1,3 +1,16 @@
+# reForge-Drama3
+
+Standalone reForge extension port (Gradio 4.40.0 tab **Fishaudio/Drama3**) of [ComfyUI-Drama3](https://github.com/PedroMarinhoDev/ComfyUI-Drama3), adding native PyTorch GGUF loading for `Drama3-Small-ASMR` (`IQ3_XXS` / `Q8_0` / embedded Fish S2-Pro codec) and FastAPI routes under `/sdapi/v1/drama3/*`.
+
+Supported models:
+- Converted `fishaudio/drama-3` safetensors (`fp8`, `int8_convrot`, `w6a8`, `w4a8`) + `drama3_codec.safetensors` (`tools/convert.py`)
+- `SABAROsk/Drama3-Small-ASMR` / `Drama3-Small-ASMR-GGUF` (`drama3-small-asmr-f16.gguf` loaded directly without external audio.cpp)
+- Converted `Qwen3-ASR` (0.6B / 1.7B) reference transcription
+
+Place models under `models/drama3/` (or `models/diffusion_models/`) and `models/asr/`.
+
+---
+
 <p><a href="https://pedromarinhodev.github.io/ComfyUI-Drama3/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.png"><img alt="Write the script. It plays the part. Fish Audio Drama 3 in ComfyUI: a script with its directions in amber, playing." src="assets/hero-light.png" width="100%"></picture></a></p>
 
 **ComfyUI-Drama3** runs [Fish Audio Drama 3](https://huggingface.co/fishaudio/drama-3), a 35B text-to-speech model,

@@ -1,7 +1,11 @@
 """Drama 3 configuration, read from the vendor `config.json` that the converter stores in each model file."""
-from dataclasses import dataclass
+from __future__ import annotations
 
-from comfy.text_encoders.qwen35 import Qwen35Config
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from comfy.text_encoders.qwen35 import Qwen35Config
 
 # The converted file keeps only the LM head rows a frame's main token is drawn from: end of speech, then the
 # 4096 semantic tokens. Row 0 is end of speech, row 1 + c is semantic code c.
@@ -50,9 +54,18 @@ class Drama3Config:
     shared_expert_intermediate_size: int
     # routed experts stored as the checkpoint's block FP8 (set from the converted file, not the vendor config)
     fp8_experts: bool = False
+    # native GGUF routed experts stored raw quantized in VRAM/RAM
+    gguf_experts: bool = False
+    num_experts_per_layer: list[int] | None = None
+
+    def num_experts_for_layer(self, index: int) -> int:
+        if self.num_experts_per_layer is not None:
+            return int(self.num_experts_per_layer[index])
+        return self.num_experts
 
 
 def parse_config(config):
+    from comfy.text_encoders.qwen35 import Qwen35Config
     text = config["text_config"]
     if config.get("speech_template_version") != "reference-bracket-v1":
         raise ValueError(f"unsupported speech template {config.get('speech_template_version')!r}")
@@ -80,4 +93,5 @@ def parse_config(config):
         semantic_start_token_id=config["semantic_start_token_id"], semantic_end_token_id=config["semantic_end_token_id"],
         num_experts=text["num_experts"], num_experts_per_tok=text["num_experts_per_tok"],
         moe_intermediate_size=text["moe_intermediate_size"],
-        shared_expert_intermediate_size=text["shared_expert_intermediate_size"])
+        shared_expert_intermediate_size=text["shared_expert_intermediate_size"],
+        num_experts_per_layer=text.get("num_experts_per_layer"))

@@ -92,15 +92,19 @@ class Experts(nn.Module):
 class SparseMoeBlock(nn.Module):
     """Softmax router over all experts, renormalized top-k, plus a sigmoid-gated shared expert."""
 
-    def __init__(self, config, device=None, dtype=None, ops=None):
+    def __init__(self, config, index=0, device=None, dtype=None, ops=None):
         super().__init__()
         hidden = config.text.hidden_size
+        num_experts = config.num_experts_for_layer(index)
         self.top_k = config.num_experts_per_tok
-        self.gate = ops.Linear(hidden, config.num_experts, bias=False, device=device, dtype=dtype)
-        if config.fp8_experts:
-            self.experts = FP8Experts(config.num_experts, hidden, config.moe_intermediate_size, device=device, dtype=dtype)
+        self.gate = ops.Linear(hidden, num_experts, bias=False, device=device, dtype=dtype)
+        if getattr(config, "gguf_experts", False):
+            from .gguf_loader import GGUFExperts
+            self.experts = GGUFExperts(num_experts, hidden, config.moe_intermediate_size, device=device, dtype=dtype)
+        elif config.fp8_experts:
+            self.experts = FP8Experts(num_experts, hidden, config.moe_intermediate_size, device=device, dtype=dtype)
         else:
-            self.experts = Experts(config.num_experts, hidden, config.moe_intermediate_size, device=device, dtype=dtype, ops=ops)
+            self.experts = Experts(num_experts, hidden, config.moe_intermediate_size, device=device, dtype=dtype, ops=ops)
         self.shared_expert = SharedExpert(hidden, config.shared_expert_intermediate_size, device=device, dtype=dtype, ops=ops)
         self.shared_expert_gate = ops.Linear(hidden, 1, bias=False, device=device, dtype=dtype)
 
@@ -169,7 +173,7 @@ class Drama3Block(Qwen35TransformerBlock):
             self.linear_attn = DeltaNet(text, device=device, dtype=dtype, ops=ops)
         else:
             self.self_attn = GatedAttention(text, device=device, dtype=dtype, ops=ops)
-        self.mlp = SparseMoeBlock(config, device=device, dtype=dtype, ops=ops)
+        self.mlp = SparseMoeBlock(config, index=index, device=device, dtype=dtype, ops=ops)
         self.input_layernorm = RMSNorm(text.hidden_size, eps=text.rms_norm_eps, add=True, device=device, dtype=dtype)
         self.post_attention_layernorm = RMSNorm(text.hidden_size, eps=text.rms_norm_eps, add=True, device=device, dtype=dtype)
 

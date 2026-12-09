@@ -36,14 +36,14 @@ class _OpsConfig:
 class Drama3:
     """A loaded Drama 3: its patchers, where each part runs, the tokenizer, and the (ids, rows) of the line head."""
 
-    def __init__(self, model, patcher, line_head, second=None, second_patcher=None, experts=None):
+    def __init__(self, model, patcher, line_head, second=None, second_patcher=None, experts=None, tokenizer_path=None):
         from tokenizers import Tokenizer
         self.model = model
         self.patcher = patcher
         self.second = second
         self.second_patcher = second_patcher
         self.experts = experts
-        self.tokenizer = Tokenizer.from_file(TOKENIZER_PATH)
+        self.tokenizer = Tokenizer.from_file(tokenizer_path or TOKENIZER_PATH)
         self.line_head = (torch.tensor(LINE_HEAD_IDS), line_head)
         # how many separately generated lines are decoded in one batch (Drama 3 Speed Options): a line then hears its
         # speaker's latest take of the batch before, not the line before it
@@ -122,8 +122,11 @@ def load_drama3(path, second_device=None, split=0, experts_in_ram=False, expert_
     del state
     if result.unexpected_keys or result.missing_keys:
         raise ValueError(f"Drama 3 checkpoint keys: unexpected {result.unexpected_keys[:6]}, missing {result.missing_keys[:6]}")
+    model.requires_grad_(False)
     experts = None
     if experts_in_ram:
+        if config.num_experts_per_layer is not None and len(set(config.num_experts_per_layer)) > 1:
+            raise ValueError("Drama 3: experts='in RAM' requires uniform expert counts across layers; use experts='in VRAM'")
         experts = ExpertStore(int(expert_cache_gb * 1024 ** 3), pin_experts)
         for layer in model.model.layers:
             layer.mlp.experts = experts.add(layer.mlp.experts)
@@ -159,4 +162,5 @@ def load_codec(path):
     model = Drama3Codec(dtype=torch.float32, device=offload_device, operations=comfy.ops.manual_cast)
     comfy.model_management.archive_model_dtypes(model)
     model.load_state_dict(state, strict=True)
+    model.requires_grad_(False)
     return Codec(model, comfy.model_patcher.ModelPatcher(model, load_device=load_device, offload_device=offload_device))

@@ -2,5 +2,8 @@ dev/reference/sglang-omni/
 dev/reference/fish-speech/
 __pycache__/
 *.pyc
+.pytest_cache/
+drama3/.cache/
+outputs/
 dev/promo/data.js
 dev/promo/logs/
