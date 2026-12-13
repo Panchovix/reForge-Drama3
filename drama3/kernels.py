@@ -1,5 +1,5 @@
-"""CUDA kernels for a layer's routed experts held in host memory, compiled at first use with NVRTC (no CUDA toolkit or
-compiler needed).
+"""CUDA kernels for a layer's routed experts held in host memory, compiled at first use with NVRTC.
+Some PyTorch builds also require CUDA headers under CUDA_HOME.
 
 The experts live in pinned host memory and a slot cache on the GPU. For a decode row, `resolve_experts` looks its
 experts up in a table on the GPU and gives each missed expert the slot of the least used cached one; the GEMV kernels
@@ -8,6 +8,7 @@ they go. Nothing waits on the host, so a decode step can be captured in a CUDA g
 prompt's rows the same way, one launch per bank.
 """
 import functools
+import logging
 
 import torch
 
@@ -610,7 +611,9 @@ def available(device):
         for name in ("route_experts", "weighted_sum", "resolve_experts", "rotate_rows", "gemv_int8", "gemv_fp8", "grouped_int8", "grouped_fp8", "await_cpu", "gemv_codes",
                      "grouped_codes"):
             _kernel(name, device.index)
-    except (AttributeError, RuntimeError, OSError):  # PyTorch without the NVRTC helper, or NVRTC missing
+    except (AttributeError, RuntimeError, OSError) as exc:
+        logging.warning("Drama 3: CUDA kernel %s unavailable on %s, falling back to slower PyTorch operations. %s: %s",
+                        name, device, type(exc).__name__, exc)
         return False
     return True
 

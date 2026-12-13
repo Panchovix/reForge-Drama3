@@ -105,7 +105,7 @@ class RMSNorm(nn.Module):
         self.weight = nn.Parameter(torch.empty(dim, dtype=dtype, device=device))
 
     def forward(self, x):
-        return F.rms_norm(x.float(), (x.shape[-1],), eps=self.eps).type_as(x) * self.weight.to(x.dtype)
+        return F.rms_norm(x.float(), (x.shape[-1],), eps=self.eps).type_as(x) * self.weight.to(x)
 
 
 class LayerScale(nn.Module):
@@ -114,7 +114,7 @@ class LayerScale(nn.Module):
         self.gamma = nn.Parameter(torch.empty(dim, dtype=dtype, device=device))
 
     def forward(self, x):
-        return x * self.gamma.to(x.dtype)
+        return x * self.gamma.to(x)
 
 
 class TransformerBlock(nn.Module):
@@ -163,7 +163,8 @@ class ConvNeXtBlock(nn.Module):
 
     def forward(self, x):
         y = self.norm(self.dwconv(x).transpose(1, 2))
-        y = self.pwconv2(F.gelu(self.pwconv1(y))) * self.gamma.to(x.dtype)
+        y = self.pwconv2(F.gelu(self.pwconv1(y)))
+        y = y * self.gamma.to(y)
         return x + y.transpose(1, 2)
 
 

@@ -9,6 +9,12 @@ Supported models:
 
 Place models under `models/drama3/` (or `models/diffusion_models/`) and `models/asr/`.
 
+### reForge runtime notes
+
+* [Partial codec loading](https://github.com/PedroMarinhoDev/ComfyUI-Drama3/issues/14) applies to standalone and embedded codecs. The port moves normalization and layer scale parameters to the activation device as needed.
+* If custom kernels cannot compile, Drama 3 logs the failing kernel, device and error once per device and uses slower PyTorch operations. For a [CUDA_HOME error](https://github.com/PedroMarinhoDev/ComfyUI-Drama3/issues/15), check that the runtime can find the matching CUDA headers under `CUDA_HOME/include` before launching reForge.
+* For safetensors with **Experts Placement** set to **in RAM**, PyTorch may [retain pinned host RAM](https://github.com/PedroMarinhoDev/ComfyUI-Drama3/issues/16) for reuse after **Unload Drama 3 VRAM**. To avoid pinning expert banks, uncheck **Pin Host Experts (Fast CUDA Decode)** or pass `pin_experts=false` before loading. This slows decoding and disables voice guidance and parallel line generation. GGUF bypasses host expert banks.
+
 ---
 
 <p><a href="https://pedromarinhodev.github.io/ComfyUI-Drama3/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.png"><img alt="Write the script. It plays the part. Fish Audio Drama 3 in ComfyUI: a script with its directions in amber, playing." src="assets/hero-light.png" width="100%"></picture></a></p>
