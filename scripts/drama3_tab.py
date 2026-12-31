@@ -1,4 +1,4 @@
-"""reForge-Drama3 Gradio 4.40.0 tab (`Fishaudio/Drama3`) and FastAPI REST endpoints."""
+"""reForge-Drama3 Gradio 6 tab (`Fishaudio/Drama3`) and FastAPI REST endpoints."""
 import base64
 import json
 import os

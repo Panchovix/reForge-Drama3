@@ -1,6 +1,6 @@
 # reForge-Drama3
 
-Standalone reForge extension port (Gradio 4.40.0 tab **Fishaudio/Drama3**) of [ComfyUI-Drama3](https://github.com/PedroMarinhoDev/ComfyUI-Drama3), adding native PyTorch GGUF loading for `Drama3-Small-ASMR` (`IQ3_XXS` / `Q8_0` / embedded Fish S2-Pro codec) and FastAPI routes under `/sdapi/v1/drama3/*`.
+The **Fishaudio/Drama3** tab brings [ComfyUI-Drama3](https://github.com/PedroMarinhoDev/ComfyUI-Drama3) to reForge on Gradio 6. It adds native PyTorch GGUF loading for `Drama3-Small-ASMR` (`IQ3_XXS` / `Q8_0` / embedded Fish S2-Pro codec) and FastAPI routes under `/sdapi/v1/drama3/*`.
 
 Supported models:
 - Converted `fishaudio/drama-3` safetensors (`fp8`, `int8_convrot`, `w6a8`, `w4a8`) + `drama3_codec.safetensors` (`tools/convert.py`)
